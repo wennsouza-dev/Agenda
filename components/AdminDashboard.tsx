@@ -64,16 +64,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Recalculate revenue whenever bookings or filter dates change
+  useEffect(() => {
+    calculateRevenue(bookings);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterStartDate, filterEndDate, bookings]);
+
   const calculateRevenue = (currentBookings: StoredBooking[]) => {
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
     const completedBookings = currentBookings.filter(b => b.status === 'COMPLETED');
 
     // Daily Revenue
     const dayTotal = completedBookings.reduce((acc, b) => {
       const bDate = new Date(b.selectedDateStr);
-      // Check if it's the same calendar day
+      // Check if it's the same calendar day (local time)
       if (bDate.getDate() === today.getDate() && 
           bDate.getMonth() === today.getMonth() && 
           bDate.getFullYear() === today.getFullYear()) {
@@ -82,7 +86,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
       return acc;
     }, 0);
 
-    // Period Revenue - String Comparison for robustness
+    // Period Revenue - Compare YYYY-MM-DD strings
     const periodTotal = completedBookings.reduce((acc, b) => {
       const bDate = new Date(b.selectedDateStr);
       const year = bDate.getFullYear();
@@ -109,11 +113,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
         return dateA - dateB;
     });
     setBookings(loaded);
-    calculateRevenue(loaded);
   };
 
   const handleFilterClick = () => {
-    // Re-calculate using current bookings state and current filter dates
+    // Logic is handled by useEffect now, but kept for UI feedback if needed
     calculateRevenue(bookings);
   };
 

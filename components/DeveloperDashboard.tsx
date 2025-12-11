@@ -141,7 +141,7 @@ export const DeveloperDashboard: React.FC<DeveloperDashboardProps> = ({ onLogout
                 type="text" 
                 value={newUsername}
                 onChange={e => setNewUsername(e.target.value)}
-                className="w-full px-3 py-2 border rounded-md"
+                className="w-full px-3 py-2 border rounded-md bg-white text-slate-900"
                 placeholder="Ex: maria_salao"
               />
             </div>
@@ -151,7 +151,7 @@ export const DeveloperDashboard: React.FC<DeveloperDashboardProps> = ({ onLogout
                 type="text" 
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
-                className="w-full px-3 py-2 border rounded-md"
+                className="w-full px-3 py-2 border rounded-md bg-white text-slate-900"
                 placeholder="******"
               />
             </div>
