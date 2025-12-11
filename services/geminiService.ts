@@ -3,9 +3,6 @@ import { BookingState } from "../types";
 import { MONTHS_MAP } from "../constants";
 import { getSettings } from "./storage";
 
-// Initialize the Gemini client
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
-
 export const generateBookingConfirmation = async (booking: BookingState): Promise<{ message: string; tips: string }> => {
   const settings = getSettings();
   const serviceNames = booking.services.map(sId => settings.services.find(s => s.id === sId)?.name).join(' e ');
@@ -34,6 +31,9 @@ export const generateBookingConfirmation = async (booking: BookingState): Promis
   `;
 
   try {
+    // Initialize inside function to ensure environment is ready and avoid top-level side effects
+    const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+    
     const response = await ai.models.generateContent({
       model: 'gemini-2.5-flash',
       contents: prompt,

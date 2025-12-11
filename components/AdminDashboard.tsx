@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { StoredBooking, SalonSettings, Service, BookingStatus } from '../types';
 import { getBookings, updateBooking, getSettings, saveSettings } from '../services/storage';
 import { MONTHS_MAP, DAYS_OF_WEEK_MAP } from '../constants';
-import { formatCurrency, generateTimeSlots } from '../utils';
+import { formatCurrency } from '../utils';
 import { CalendarIcon, CheckIcon, SparklesIcon, ClockIcon } from './Icons';
 
 interface AdminDashboardProps {
@@ -29,10 +29,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
   const [filterStartDate, setFilterStartDate] = useState(() => {
     const d = new Date();
     d.setDate(1); // Default to start of current month
-    return d.toISOString().split('T')[0];
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
   });
   const [filterEndDate, setFilterEndDate] = useState(() => {
-     return new Date().toISOString().split('T')[0]; // Default to today
+     const d = new Date();
+     const year = d.getFullYear();
+     const month = String(d.getMonth() + 1).padStart(2, '0');
+     const day = String(d.getDate()).padStart(2, '0');
+     return `${year}-${month}-${day}`;
   });
 
   // Settings State
@@ -54,10 +61,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
 
   useEffect(() => {
     loadBookings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const calculateRevenue = () => {
-    const currentBookings = getBookings(); // Always fetch fresh to calculate
+  const calculateRevenue = (currentBookings: StoredBooking[]) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -66,24 +73,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
     // Daily Revenue
     const dayTotal = completedBookings.reduce((acc, b) => {
       const bDate = new Date(b.selectedDateStr);
-      bDate.setHours(0,0,0,0);
-      if (bDate.getTime() === today.getTime()) {
+      // Check if it's the same calendar day
+      if (bDate.getDate() === today.getDate() && 
+          bDate.getMonth() === today.getMonth() && 
+          bDate.getFullYear() === today.getFullYear()) {
         return acc + b.finalPrice;
       }
       return acc;
     }, 0);
 
-    // Period Revenue
-    const start = new Date(filterStartDate);
-    start.setHours(0,0,0,0);
-    const end = new Date(filterEndDate);
-    end.setHours(23,59,59,999);
-
+    // Period Revenue - String Comparison for robustness
     const periodTotal = completedBookings.reduce((acc, b) => {
       const bDate = new Date(b.selectedDateStr);
-      // Adjust date to compare correctly
-      const checkDate = new Date(bDate); 
-      if (checkDate >= start && checkDate <= end) {
+      const year = bDate.getFullYear();
+      const month = String(bDate.getMonth() + 1).padStart(2, '0');
+      const day = String(bDate.getDate()).padStart(2, '0');
+      const bDateStr = `${year}-${month}-${day}`;
+
+      if (bDateStr >= filterStartDate && bDateStr <= filterEndDate) {
         return acc + b.finalPrice;
       }
       return acc;
@@ -102,11 +109,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
         return dateA - dateB;
     });
     setBookings(loaded);
-    calculateRevenue(); // Initial calculation
+    calculateRevenue(loaded);
   };
 
   const handleFilterClick = () => {
-    calculateRevenue();
+    // Re-calculate using current bookings state and current filter dates
+    calculateRevenue(bookings);
   };
 
   // --- Confirmation Helpers ---
@@ -464,7 +472,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                 <textarea
                     value={settings.customConfirmationMessage || ''}
                     onChange={(e) => setSettings({...settings, customConfirmationMessage: e.target.value})}
-                    className="w-full h-24 p-3 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                    className="w-full h-24 p-3 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                     placeholder="Olá {NOME}, seu agendamento para {DATA}..."
                 />
             </div>
@@ -491,7 +499,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                           type="number"
                           value={service.price}
                           onChange={(e) => updateServicePrice(service.id, Number(e.target.value))}
-                          className="w-full px-2 py-1 border border-slate-300 rounded text-sm focus:ring-1 focus:ring-rose-500 outline-none"
+                          className="w-full px-2 py-1 border border-slate-300 rounded text-sm focus:ring-1 focus:ring-rose-500 outline-none bg-white text-slate-900"
                         />
                     </div>
                     <div className="col-span-3">
@@ -500,7 +508,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                           step="5"
                           value={service.durationMinutes}
                           onChange={(e) => updateServiceDuration(service.id, Number(e.target.value))}
-                          className="w-full px-2 py-1 border border-slate-300 rounded text-sm focus:ring-1 focus:ring-rose-500 outline-none"
+                          className="w-full px-2 py-1 border border-slate-300 rounded text-sm focus:ring-1 focus:ring-rose-500 outline-none bg-white text-slate-900"
                         />
                     </div>
                     <div className="col-span-1 text-right">
@@ -523,7 +531,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                     placeholder="Ex: Spa dos Pés"
                     value={newServiceName}
                     onChange={(e) => setNewServiceName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                   />
                 </div>
                 <div className="col-span-3">
@@ -533,7 +541,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                     placeholder="0.00"
                     value={newServicePrice}
                     onChange={(e) => setNewServicePrice(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                   />
                 </div>
                 <div className="col-span-2">
@@ -544,7 +552,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                         placeholder="90"
                         value={newServiceDuration}
                         onChange={(e) => setNewServiceDuration(e.target.value)}
-                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none"
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                     />
                 </div>
                 <div className="col-span-2">
@@ -594,7 +602,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                         <select 
                             value={settings.openingHour}
                             onChange={(e) => setSettings({...settings, openingHour: Number(e.target.value)})}
-                            className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none"
+                            className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                         >
                             {Array.from({ length: 12 }).map((_, i) => (
                             <option key={i} value={i + 6}>{i + 6}:00</option>
@@ -606,7 +614,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                         <select 
                             value={settings.closingHour}
                             onChange={(e) => setSettings({...settings, closingHour: Number(e.target.value)})}
-                            className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none"
+                            className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                         >
                             {Array.from({ length: 12 }).map((_, i) => (
                             <option key={i} value={i + 13}>{i + 13}:00</option>
@@ -628,7 +636,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                                 type="time" 
                                 value={settings.lunchStart}
                                 onChange={(e) => setSettings({...settings, lunchStart: e.target.value})}
-                                className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none"
+                                className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                             />
                         </div>
                         <div>
@@ -637,7 +645,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                                 type="time" 
                                 value={settings.lunchEnd}
                                 onChange={(e) => setSettings({...settings, lunchEnd: e.target.value})}
-                                className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none"
+                                className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rose-500 outline-none bg-white text-slate-900"
                             />
                         </div>
                     </div>
@@ -674,7 +682,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                   type="text" 
                   value={editingBooking.clientName}
                   onChange={e => setEditingBooking({...editingBooking, clientName: e.target.value})}
-                  className="w-full p-2 border border-slate-300 rounded-lg"
+                  className="w-full p-2 border border-slate-300 rounded-lg bg-white text-slate-900"
                 />
               </div>
               
@@ -685,7 +693,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                     type="time" 
                     value={editingBooking.selectedTimeSlot || ''}
                     onChange={e => setEditingBooking({...editingBooking, selectedTimeSlot: e.target.value})}
-                    className="w-full p-2 border border-slate-300 rounded-lg"
+                    className="w-full p-2 border border-slate-300 rounded-lg bg-white text-slate-900"
                   />
                 </div>
                 <div>
@@ -694,7 +702,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                     type="number" 
                     value={editingBooking.finalPrice}
                     onChange={e => setEditingBooking({...editingBooking, finalPrice: Number(e.target.value)})}
-                    className="w-full p-2 border border-slate-300 rounded-lg"
+                    className="w-full p-2 border border-slate-300 rounded-lg bg-white text-slate-900"
                   />
                 </div>
               </div>
@@ -709,7 +717,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onLogout }) => {
                     d.setHours(12,0,0,0);
                     setEditingBooking({...editingBooking, selectedDateStr: d.toISOString(), selectedDate: d});
                   }}
-                  className="w-full p-2 border border-slate-300 rounded-lg"
+                  className="w-full p-2 border border-slate-300 rounded-lg bg-white text-slate-900"
                 />
               </div>
 
